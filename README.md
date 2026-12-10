@@ -1,75 +1,203 @@
 # Brazilian Economic Lakehouse
 
-Projeto final da formação de Engenharia de Dados Pleno (NTA).
+Projeto final da formação de Engenharia de Dados Pleno (NTA): um lakehouse em arquitetura Medalhão no Databricks Free Edition com dados públicos de **Selic** e **IPCA** do Banco Central do Brasil.
 
-**Pergunta de negócio:** como os indicadores de inflação (IPCA) e taxa de juros (Selic) evoluíram no Brasil e quais tendências podem ser identificadas ao longo do tempo?
+## Pergunta de negócio
+
+> Como os indicadores de inflação e taxa de juros evoluíram no Brasil e quais tendências podem ser identificadas ao longo do tempo?
+
+## Tecnologias
+
+Python, PySpark, SQL, Databricks Free Edition (serverless), Delta Lake, Unity Catalog, Databricks CLI, Databricks Asset Bundles, Git e GitHub.
 
 ## Fonte de dados
 
 API pública SGS do Banco Central do Brasil (sem autenticação):
 
-`https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados?formato=json&dataInicial=dd/MM/aaaa&dataFinal=dd/MM/aaaa`
+```
+https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados?formato=json&dataInicial=dd/MM/aaaa&dataFinal=dd/MM/aaaa
+```
 
 | Série | Indicador | Periodicidade | Unidade |
 |---|---|---|---|
-| 432 | Selic meta (Copom) | diária | % a.a. |
-| 433 | IPCA | mensal | % a.m. |
+| 432 | Selic meta definida pelo Copom | diária | % a.a. |
+| 433 | IPCA (variação mensal) | mensal | % a.m. |
 
-Período padrão: 01/01/2020 a 31/12/2025.
+Período extraído: **01/01/2020 a 31/12/2025**.
 
-## Arquitetura
+## Arquitetura Medalhão
 
-```
-API SGS ─► Volume landing (JSON) ─► bronze.sgs_series ─► silver.indicadores ─► gold.indicadores_mensais
-                                                                             └► gold.indicadores_anuais
+```mermaid
+flowchart LR
+    API["API SGS / BCB<br/>séries 432 e 433"] -->|01_extracao| L["Volume<br/>bronze.landing<br/>sgs_*.json"]
+    L -->|02_bronze| B["bronze.sgs_series"]
+    B -->|03_silver<br/>contrato + DQ| S["silver.indicadores"]
+    S -->|04_gold SQL| GM["gold.indicadores_mensais"]
+    GM -->|04_gold SQL| GA["gold.indicadores_anuais"]
 ```
 
 | Objeto (Unity Catalog) | Descrição |
 |---|---|
 | Catálogo `economic_lakehouse` | catálogo próprio do projeto |
-| `bronze.landing` (volume) | JSON bruto de cada série (`sgs_<codigo>.json`) |
-| `bronze.sgs_series` | dados brutos (texto) + arquivo de origem + data de ingestão |
-| `silver.indicadores` | dados tipados, com contrato e Data Quality |
-| `gold.indicadores_mensais` | Selic média/fim de mês, IPCA do mês, IPCA 12 meses, juro real aproximado |
-| `gold.indicadores_anuais` | Selic média/fim de ano, IPCA acumulado no ano, juro real aproximado |
+| Volume `bronze.landing` | JSON bruto de cada série (`sgs_<codigo>.json`) |
+| `bronze.sgs_series` | dados como vieram da API (`data`, `valor` em texto) + arquivo de origem, código da série e data de ingestão |
+| `silver.indicadores` | dados tipados, com contrato (tipos, `NOT NULL`, comentários) e Data Quality |
+| `gold.indicadores_mensais` | uma linha por mês: Selic, IPCA do mês, IPCA 12 meses e juro real aproximado |
+| `gold.indicadores_anuais` | uma linha por ano: Selic, IPCA acumulado no ano e juro real aproximado |
 
-Contrato e regras de Data Quality: [docs/contrato_e_qualidade.md](docs/contrato_e_qualidade.md).
-
-## Estrutura
+### Estrutura do repositório
 
 ```
-databricks.yml              # bundle (variáveis e target)
-resources/lakehouse_job.yml # job parametrizado
-src/00_setup.py             # catálogo, schemas e volume
-src/01_extracao.py          # extração parametrizada + conferência
-src/02_bronze.py            # Bronze (Delta)
-src/03_silver.py            # Silver: contrato + 3 regras de DQ
-src/04_gold.sql             # Gold em SQL, com comentários
-docs/contrato_e_qualidade.md
+databricks.yml               # bundle: variáveis e target dev
+resources/lakehouse_job.yml  # job parametrizado com 5 tarefas
+src/00_setup.py              # catálogo, schemas e volume
+src/01_extracao.py           # extração parametrizada + conferência
+src/02_bronze.py             # Bronze (Delta)
+src/03_silver.py             # Silver: contrato + 3 regras de Data Quality
+src/04_gold.sql              # Gold em SQL, com comentários em tabelas e colunas
+docs/contrato_e_qualidade.md # contrato da Silver e regras de DQ
+docs/evidencias/             # prints reais da execução
 ```
 
-## Parâmetros do job
+### Job
+
+Tarefas em sequência: `setup → extracao → bronze → silver → gold`. Sem cluster definido, as tarefas rodam em compute serverless (único disponível no Free Edition).
 
 | Parâmetro | Padrão | Uso |
 |---|---|---|
-| catalog | `economic_lakehouse` | catálogo de destino |
-| series | `432,433` | códigos SGS a extrair |
-| data_inicial | `01/01/2020` | início da extração |
-| data_final | `31/12/2025` | fim da extração |
+| `catalog` | `economic_lakehouse` | catálogo de destino (todas as tarefas) |
+| `series` | `432,433` | códigos SGS extraídos e carregados |
+| `data_inicial` | `01/01/2020` | início da extração |
+| `data_final` | `31/12/2025` | fim da extração |
+
+A extração confere cada série antes de gravar: resposta HTTP de sucesso, lista não vazia, presença dos campos `data` e `valor` e todas as datas dentro do período solicitado. Qualquer falha interrompe o job.
+
+## Execução realizada
+
+| Item | Resultado |
+|---|---|
+| Data | 10/12/2026 |
+| Ambiente | Databricks Free Edition, serverless |
+| Autenticação | Databricks CLI via OAuth |
+| `databricks bundle validate` | sucesso |
+| `databricks bundle deploy` | sucesso |
+| Job `brazilian_economic_lakehouse` | **Succeeded**, 1 min 56 s |
+| Tarefas | `setup`, `extracao`, `bronze`, `silver`, `gold`: todas com sucesso |
+
+Contagens obtidas por consulta SQL no Databricks:
+
+| Tabela | Registros |
+|---|---:|
+| `bronze.sgs_series` | 2.264 |
+| `silver.indicadores` | 2.264 |
+| `gold.indicadores_mensais` | 72 |
+| `gold.indicadores_anuais` | 6 |
+
+Bronze e Silver têm a mesma contagem: nenhum registro foi descartado entre as camadas. Os 72 meses da Gold mensal correspondem a 6 anos × 12 meses.
+
+Prints da execução: [docs/evidencias](docs/evidencias/).
+
+## Resultados — `gold.indicadores_anuais`
+
+| Ano | Selic média (% a.a.) | Selic final (% a.a.) | IPCA no ano (%) | Juro real aproximado (p.p.) |
+|---|---:|---:|---:|---:|
+| 2020 | 2,8912 | 2,0000 | 4,5173 | -2,5173 |
+| 2021 | 4,5218 | 9,2500 | 10,0611 | -0,8111 |
+| 2022 | 12,5375 | 13,7500 | 5,7848 | 7,9652 |
+| 2023 | 13,2993 | 11,7500 | 4,6211 | 7,1289 |
+| 2024 | 10,9402 | 12,2500 | 4,8313 | 7,4187 |
+| 2025 | 14,4116 | 15,0000 | 4,2644 | 10,7356 |
+
+### Leitura dos resultados
+
+- **2020–2021: juro real negativo.** A Selic terminou 2020 em 2,00% a.a., abaixo do IPCA do ano (4,52%). Em 2021 o IPCA chegou a 10,06%, o maior do período, e mesmo com a Selic subindo para 9,25% no fim do ano o juro real ficou negativo (-0,81 p.p.).
+- **2021–2022: ciclo de alta.** A Selic de fim de ano saiu de 2,00% (2020) para 13,75% (2022). No mesmo intervalo o IPCA anual caiu de 10,06% (2021) para 5,78% (2022), e o juro real passou a positivo (7,97 p.p.).
+- **2023–2024: redução e retomada.** A Selic de fim de ano caiu para 11,75% em 2023 e voltou a 12,25% em 2024, com IPCA anual estável entre 4,6% e 4,8%.
+- **2025: maior juro real do período.** Selic de 15,00% no fim do ano e IPCA de 4,26%, o menor da série, resultando no maior juro real aproximado (10,74 p.p.).
+
+**Tendência identificada:** depois do pico inflacionário de 2021, a política monetária manteve a Selic em patamar elevado, e o juro real passou de negativo (2020–2021) para consistentemente acima de 7 p.p. (2022–2025), enquanto o IPCA anual recuou e se manteve entre 4,3% e 5,8%.
+
+Esses números são cálculos descritivos sobre as séries do BCB. Eles não estabelecem relação de causa e efeito entre Selic e IPCA.
+
+## Metodologia de cálculo (`src/04_gold.sql`)
+
+**Selic (série 432, % a.a.)**
+- `selic_media_aa` (mensal): média aritmética das observações diárias do mês.
+- `selic_fim_mes_aa`: valor da observação mais recente do mês (`max_by(valor, data_referencia)`).
+- Anual: `selic_media_aa` é a média das 12 médias mensais (sem ponderação por dias); `selic_fim_ano_aa` é a Selic de fim de mês do último mês do ano.
+
+**IPCA (série 433, % a.m.)**
+- `ipca_mes`: variação mensal publicada.
+- `ipca_12m`: acumulado composto dos últimos 12 meses, `(exp(Σ ln(1 + ipca_mes/100)) − 1) × 100`. Fica nulo enquanto não houver 12 meses de histórico, ou seja, de janeiro a novembro de 2020.
+- `ipca_acumulado_ano`: o mesmo acumulado composto, calculado sobre os meses de cada ano.
+
+**Juro real aproximado (p.p.)**
+- Mensal: `selic_fim_mes_aa − ipca_12m`.
+- Anual: `selic_fim_ano_aa − ipca_acumulado_ano`.
+- É uma diferença simples, não a equação de Fisher `((1 + i) / (1 + π) − 1)`, e compara a taxa nominal vigente com a inflação passada. Serve como indicador de tendência, não como taxa real exata.
+
+## Contrato e Data Quality (`src/03_silver.py`)
+
+A tabela `silver.indicadores` é criada com DDL explícito: tipos (`INT`, `STRING`, `DATE`, `DECIMAL(10,4)`, `TIMESTAMP`), `NOT NULL` e comentários na tabela e em cada coluna. As conversões usam `try_cast` e `try_to_timestamp`, de modo que valores inválidos virem nulo e sejam contados pela regra DQ1, em vez de interromper o job com erro de modo ANSI.
+
+| Regra | O que verifica | Implementação |
+|---|---|---|
+| DQ1 — Completude | `indicador`, `data_referencia` e `valor` preenchidos após a conversão de tipos | conta linhas com algum desses campos nulo; pega data ou valor inválido e código de série desconhecido |
+| DQ2 — Unicidade | uma observação por série e data | conta pares (`serie_codigo`, `data_referencia`) com mais de uma linha |
+| DQ3 — Faixa válida | Selic entre 0 e 50 % a.a.; IPCA entre -5 e 5 % a.m. | conta linhas fora da faixa do respectivo indicador |
+
+O notebook exibe uma tabela `regra | registros_com_falha | status`. Se qualquer regra tiver falhas, ele lança `ValueError` antes do `INSERT OVERWRITE`, a tarefa falha e a Silver não é sobrescrita. Na execução de 10/12/2026 a tarefa `silver` terminou com sucesso e a Silver foi carregada com 2.264 registros. O resultado de cada regra fica registrado na saída do notebook (print `06_silver_data_quality.png` em [docs/evidencias](docs/evidencias/)).
+
+Detalhes: [docs/contrato_e_qualidade.md](docs/contrato_e_qualidade.md).
+
+## Consultas de conferência
+
+```sql
+-- Contagem por camada
+SELECT 'bronze.sgs_series' AS tabela, count(*) AS registros FROM economic_lakehouse.bronze.sgs_series
+UNION ALL SELECT 'silver.indicadores', count(*) FROM economic_lakehouse.silver.indicadores
+UNION ALL SELECT 'gold.indicadores_mensais', count(*) FROM economic_lakehouse.gold.indicadores_mensais
+UNION ALL SELECT 'gold.indicadores_anuais', count(*) FROM economic_lakehouse.gold.indicadores_anuais;
+
+-- Cobertura por indicador na Silver
+SELECT indicador, count(*) AS registros, min(data_referencia) AS inicio, max(data_referencia) AS fim
+FROM economic_lakehouse.silver.indicadores
+GROUP BY indicador;
+
+-- Reverificação das regras de Data Quality na Silver (esperado: 0 em cada coluna)
+SELECT
+  count_if(indicador IS NULL OR data_referencia IS NULL OR valor IS NULL) AS dq1_completude,
+  count(*) - count(DISTINCT serie_codigo, data_referencia)                AS dq2_unicidade,
+  count_if((indicador = 'SELIC' AND valor NOT BETWEEN 0 AND 50)
+        OR (indicador = 'IPCA'  AND valor NOT BETWEEN -5 AND 5))          AS dq3_faixa_valida
+FROM economic_lakehouse.silver.indicadores;
+
+-- Resultado anual
+SELECT * FROM economic_lakehouse.gold.indicadores_anuais ORDER BY ano;
+
+-- Resultado mensal
+SELECT * FROM economic_lakehouse.gold.indicadores_mensais ORDER BY mes;
+```
 
 ## Como reproduzir
 
-Pré-requisitos: conta no [Databricks Free Edition](https://www.databricks.com/learn/free-edition), [Databricks CLI](https://docs.databricks.com/dev-tools/cli/install.html) ≥ 0.218 e Git.
+**Pré-requisitos**
+- Conta no [Databricks Free Edition](https://www.databricks.com/learn/free-edition).
+- [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install) versão 0.218 ou superior (`databricks --version`).
+- Git.
+
+**Passos**
 
 1. Clone o repositório:
    ```bash
    git clone https://github.com/apristhais-png/brazilian-economic-lakehouse.git
    cd brazilian-economic-lakehouse
    ```
-2. Ajuste `workspace.host` em `databricks.yml` para o seu workspace.
-3. Autentique (abre o navegador, OAuth):
+2. Em `databricks.yml`, troque `workspace.host` pela URL do seu workspace.
+3. Autentique via OAuth. O comando abre o navegador para o login:
    ```bash
    databricks auth login --host https://<seu-workspace>.cloud.databricks.com
+   databricks auth describe
    ```
 4. Valide, publique e execute:
    ```bash
@@ -77,15 +205,17 @@ Pré-requisitos: conta no [Databricks Free Edition](https://www.databricks.com/l
    databricks bundle deploy
    databricks bundle run brazilian_economic_lakehouse
    ```
-5. Para outro período, sobrescreva os parâmetros:
-   ```bash
-   databricks bundle run brazilian_economic_lakehouse --params data_inicial=01/01/2022,data_final=31/12/2023
-   ```
+5. Confira os resultados com as [consultas de conferência](#consultas-de-conferência).
 
-Nenhuma credencial é versionada (`.databrickscfg` e `.databricks/` estão no `.gitignore`).
+Para usar outro período ou outro catálogo, sobrescreva os parâmetros na execução:
 
-## Observações
+```bash
+databricks bundle run brazilian_economic_lakehouse --params data_inicial=01/01/2022,data_final=31/12/2023
+```
 
-- Databricks Free Edition só oferece compute serverless; o job não define cluster, então as tarefas rodam em serverless.
-- A API SGS pode recusar requisições sem `User-Agent`; a extração envia esse cabeçalho.
-- Para séries diárias a API limita cada consulta a 10 anos.
+**Observações**
+- O target `dev` usa `mode: development`: o job aparece no workspace com o prefixo `[dev <usuario>]`.
+- O `00_setup` cria o catálogo com `CREATE CATALOG IF NOT EXISTS`. Se o seu workspace não permitir, crie o catálogo `economic_lakehouse` pelo Catalog Explorer e execute o job de novo.
+- A API SGS pode recusar requisições sem cabeçalho `User-Agent`; a extração envia esse cabeçalho.
+- A API limita consultas de séries diárias a 10 anos por requisição.
+- Nenhuma credencial é versionada. A autenticação fica no perfil local do Databricks CLI, e `.databrickscfg` e `.databricks/` estão no `.gitignore`.
