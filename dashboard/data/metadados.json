@@ -1,0 +1,11 @@
+{
+  "extraido_em_utc": "2026-12-10T18:18:00Z",
+  "origem": "Databricks Unity Catalog, catálogo economic_lakehouse",
+  "script": "dashboard/exportar_gold.py",
+  "linhas_por_arquivo": {
+    "gold_indicadores_mensais": 72,
+    "gold_indicadores_anuais": 6,
+    "contagens": 4,
+    "qualidade": 3
+  }
+}
