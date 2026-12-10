@@ -79,20 +79,20 @@ A extração confere cada série antes de gravar: resposta HTTP de sucesso, list
 | Data | 10/12/2026 | — |
 | Ambiente | Databricks Free Edition, serverless | — |
 | Autenticação | Databricks CLI via OAuth | informado |
-| `databricks bundle validate` | sucesso | informado (print pendente) |
-| `databricks bundle deploy` | sucesso | informado (print pendente) |
-| Job `brazilian_economic_lakehouse` | **Succeeded**, 1 min 56 s | informado (print pendente) |
-| Tarefas | `setup`, `extracao`, `bronze`, `silver`, `gold`: todas com sucesso | `extracao` e `silver`: [05](docs/evidencias/05_extracao_conferencia.png), [06](docs/evidencias/06_silver_data_quality.png); demais: informado |
+| `databricks bundle validate` | sucesso | [01_bundle_validate.png](docs/evidencias/01_bundle_validate.png) |
+| `databricks bundle deploy` | sucesso | [02_bundle_deploy.png](docs/evidencias/02_bundle_deploy.png) |
+| Job `brazilian_economic_lakehouse` | **Succeeded**, 1 min 56 s | [03_job_run.png](docs/evidencias/03_job_run.png) |
+| Tarefas | `setup`, `extracao`, `bronze`, `silver`, `gold`: todas com sucesso | [03_job_run.png](docs/evidencias/03_job_run.png) |
 | Catálogo, schemas e volume | criados | [04_catalogo.png](docs/evidencias/04_catalogo.png) |
 
 Contagens obtidas por consulta SQL no Databricks:
 
 | Tabela | Registros | Evidência |
 |---|---:|---|
-| `bronze.sgs_series` | 2.264 | informado (print pendente) |
-| `silver.indicadores` | 2.264 (SELIC 2.192 + IPCA 72) | [06_silver_data_quality.png](docs/evidencias/06_silver_data_quality.png) |
-| `gold.indicadores_mensais` | 72 | informado (print pendente) |
-| `gold.indicadores_anuais` | 6 | informado (print pendente) |
+| `bronze.sgs_series` | 2.264 | [07_contagens.png](docs/evidencias/07_contagens.png) |
+| `silver.indicadores` | 2.264 (SELIC 2.192 + IPCA 72) | [07_contagens.png](docs/evidencias/07_contagens.png), [06_silver_data_quality.png](docs/evidencias/06_silver_data_quality.png) |
+| `gold.indicadores_mensais` | 72 | [07_contagens.png](docs/evidencias/07_contagens.png) |
+| `gold.indicadores_anuais` | 6 | [07_contagens.png](docs/evidencias/07_contagens.png) |
 
 Extração: série 432 (Selic) com 2.192 registros e série 433 (IPCA) com 72, conferidos pela tarefa `extracao` ([05_extracao_conferencia.png](docs/evidencias/05_extracao_conferencia.png)).
 
@@ -102,7 +102,7 @@ Prints da execução e status de cada evidência: [docs/evidencias](docs/evidenc
 
 ## Resultados — `gold.indicadores_anuais`
 
-Valores informados a partir da consulta à tabela no Databricks (print `08_gold_anual.png` pendente).
+Resultado da consulta à tabela no Databricks: [08_gold_anual.png](docs/evidencias/08_gold_anual.png).
 
 | Ano | Selic média (% a.a.) | Selic final (% a.a.) | IPCA no ano (%) | Juro real aproximado (p.p.) |
 |---|---:|---:|---:|---:|
