@@ -41,8 +41,9 @@ df = (
         "serie_codigo",
         F.col("info.n").alias("indicador"),
         F.col("info.u").alias("unidade"),
-        F.to_date("data", "dd/MM/yyyy").alias("data_referencia"),
-        F.col("valor").cast("decimal(10,4)").alias("valor"),
+        # try_* devolve nulo em vez de erro (serverless usa ANSI); nulos são barrados pela DQ1.
+        F.expr("to_date(try_to_timestamp(data, 'dd/MM/yyyy'))").alias("data_referencia"),
+        F.expr("try_cast(valor AS DECIMAL(10,4))").alias("valor"),
         "data_ingestao",
     )
 )
