@@ -74,30 +74,35 @@ A extração confere cada série antes de gravar: resposta HTTP de sucesso, list
 
 ## Execução realizada
 
-| Item | Resultado |
-|---|---|
-| Data | 10/12/2026 |
-| Ambiente | Databricks Free Edition, serverless |
-| Autenticação | Databricks CLI via OAuth |
-| `databricks bundle validate` | sucesso |
-| `databricks bundle deploy` | sucesso |
-| Job `brazilian_economic_lakehouse` | **Succeeded**, 1 min 56 s |
-| Tarefas | `setup`, `extracao`, `bronze`, `silver`, `gold`: todas com sucesso |
+| Item | Resultado | Evidência |
+|---|---|---|
+| Data | 10/12/2026 | — |
+| Ambiente | Databricks Free Edition, serverless | — |
+| Autenticação | Databricks CLI via OAuth | informado |
+| `databricks bundle validate` | sucesso | informado (print pendente) |
+| `databricks bundle deploy` | sucesso | informado (print pendente) |
+| Job `brazilian_economic_lakehouse` | **Succeeded**, 1 min 56 s | informado (print pendente) |
+| Tarefas | `setup`, `extracao`, `bronze`, `silver`, `gold`: todas com sucesso | `extracao` e `silver`: [05](docs/evidencias/05_extracao_conferencia.png), [06](docs/evidencias/06_silver_data_quality.png); demais: informado |
+| Catálogo, schemas e volume | criados | [04_catalogo.png](docs/evidencias/04_catalogo.png) |
 
 Contagens obtidas por consulta SQL no Databricks:
 
-| Tabela | Registros |
-|---|---:|
-| `bronze.sgs_series` | 2.264 |
-| `silver.indicadores` | 2.264 |
-| `gold.indicadores_mensais` | 72 |
-| `gold.indicadores_anuais` | 6 |
+| Tabela | Registros | Evidência |
+|---|---:|---|
+| `bronze.sgs_series` | 2.264 | informado (print pendente) |
+| `silver.indicadores` | 2.264 (SELIC 2.192 + IPCA 72) | [06_silver_data_quality.png](docs/evidencias/06_silver_data_quality.png) |
+| `gold.indicadores_mensais` | 72 | informado (print pendente) |
+| `gold.indicadores_anuais` | 6 | informado (print pendente) |
+
+Extração: série 432 (Selic) com 2.192 registros e série 433 (IPCA) com 72, conferidos pela tarefa `extracao` ([05_extracao_conferencia.png](docs/evidencias/05_extracao_conferencia.png)).
 
 Bronze e Silver têm a mesma contagem: nenhum registro foi descartado entre as camadas. A Gold mensal tem uma linha para cada mês com observações da Selic (CTE `selic` agrupada por `date_trunc('MONTH', data_referencia)`), e o IPCA é associado a esses meses por `LEFT JOIN`. Como a série 432 cobre de janeiro de 2020 a dezembro de 2025, o resultado são 72 meses. A Gold anual agrupa esses meses por ano: 6 linhas.
 
-Prints da execução: [docs/evidencias](docs/evidencias/).
+Prints da execução e status de cada evidência: [docs/evidencias](docs/evidencias/).
 
 ## Resultados — `gold.indicadores_anuais`
+
+Valores informados a partir da consulta à tabela no Databricks (print `08_gold_anual.png` pendente).
 
 | Ano | Selic média (% a.a.) | Selic final (% a.a.) | IPCA no ano (%) | Juro real aproximado (p.p.) |
 |---|---:|---:|---:|---:|
@@ -149,7 +154,7 @@ A tabela `silver.indicadores` é criada com DDL explícito: tipos (`INT`, `STRIN
 O notebook exibe uma tabela `regra | registros_com_falha | status`. Se qualquer regra tiver falhas, ele lança `ValueError` antes do `INSERT OVERWRITE`, a tarefa falha e a Silver não é sobrescrita. Há duas evidências diferentes:
 
 - **Execução da tarefa:** na execução de 10/12/2026 a tarefa `silver` terminou com *Succeeded* e a Silver foi carregada com 2.264 registros. Pela lógica do notebook, isso só acontece se nenhuma regra lançar `ValueError`.
-- **Resultado de cada regra:** a contagem de falhas por regra (DQ1, DQ2 e DQ3) é a tabela exibida pelo notebook na saída da tarefa `silver` da execução do job. Também dá para reverificá-la a qualquer momento com a consulta de reverificação da seção [Consultas de conferência](#consultas-de-conferência). O print dessa saída fica em [docs/evidencias](docs/evidencias/) (`06_silver_data_quality.png`).
+- **Resultado de cada regra:** a saída da tarefa `silver` mostra **0 registros com falha** em DQ1, DQ2 e DQ3, todas com status OK ([06_silver_data_quality.png](docs/evidencias/06_silver_data_quality.png)). Também dá para reverificar o resultado a qualquer momento com a consulta de reverificação da seção [Consultas de conferência](#consultas-de-conferência).
 
 Detalhes: [docs/contrato_e_qualidade.md](docs/contrato_e_qualidade.md).
 
