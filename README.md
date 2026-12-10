@@ -93,7 +93,7 @@ Contagens obtidas por consulta SQL no Databricks:
 | `gold.indicadores_mensais` | 72 |
 | `gold.indicadores_anuais` | 6 |
 
-Bronze e Silver têm a mesma contagem: nenhum registro foi descartado entre as camadas. Os 72 meses da Gold mensal correspondem a 6 anos × 12 meses.
+Bronze e Silver têm a mesma contagem: nenhum registro foi descartado entre as camadas. A Gold mensal tem uma linha para cada mês com observações da Selic (CTE `selic` agrupada por `date_trunc('MONTH', data_referencia)`), e o IPCA é associado a esses meses por `LEFT JOIN`. Como a série 432 cobre de janeiro de 2020 a dezembro de 2025, o resultado são 72 meses. A Gold anual agrupa esses meses por ano: 6 linhas.
 
 Prints da execução: [docs/evidencias](docs/evidencias/).
 
@@ -146,7 +146,10 @@ A tabela `silver.indicadores` é criada com DDL explícito: tipos (`INT`, `STRIN
 | DQ2 — Unicidade | uma observação por série e data | conta pares (`serie_codigo`, `data_referencia`) com mais de uma linha |
 | DQ3 — Faixa válida | Selic entre 0 e 50 % a.a.; IPCA entre -5 e 5 % a.m. | conta linhas fora da faixa do respectivo indicador |
 
-O notebook exibe uma tabela `regra | registros_com_falha | status`. Se qualquer regra tiver falhas, ele lança `ValueError` antes do `INSERT OVERWRITE`, a tarefa falha e a Silver não é sobrescrita. Na execução de 10/12/2026 a tarefa `silver` terminou com sucesso e a Silver foi carregada com 2.264 registros. O resultado de cada regra fica registrado na saída do notebook (print `06_silver_data_quality.png` em [docs/evidencias](docs/evidencias/)).
+O notebook exibe uma tabela `regra | registros_com_falha | status`. Se qualquer regra tiver falhas, ele lança `ValueError` antes do `INSERT OVERWRITE`, a tarefa falha e a Silver não é sobrescrita. Há duas evidências diferentes:
+
+- **Execução da tarefa:** na execução de 10/12/2026 a tarefa `silver` terminou com *Succeeded* e a Silver foi carregada com 2.264 registros. Pela lógica do notebook, isso só acontece se nenhuma regra lançar `ValueError`.
+- **Resultado de cada regra:** a contagem de falhas por regra (DQ1, DQ2 e DQ3) é a tabela exibida pelo notebook na saída da tarefa `silver` da execução do job. Também dá para reverificá-la a qualquer momento com a consulta de reverificação da seção [Consultas de conferência](#consultas-de-conferência). O print dessa saída fica em [docs/evidencias](docs/evidencias/) (`06_silver_data_quality.png`).
 
 Detalhes: [docs/contrato_e_qualidade.md](docs/contrato_e_qualidade.md).
 
@@ -193,7 +196,16 @@ SELECT * FROM economic_lakehouse.gold.indicadores_mensais ORDER BY mes;
    git clone https://github.com/apristhais-png/brazilian-economic-lakehouse.git
    cd brazilian-economic-lakehouse
    ```
-2. Em `databricks.yml`, troque `workspace.host` pela URL do seu workspace.
+2. Abra `databricks.yml` e, em `targets` → `dev` → `workspace` → `host`, substitua a URL do workspace original pela do seu workspace. É a URL que aparece no navegador quando você está logado no Databricks, sem nada depois do domínio:
+   ```yaml
+   targets:
+     dev:
+       mode: development
+       default: true
+       workspace:
+         host: https://<seu-workspace>.cloud.databricks.com
+   ```
+   Use a mesma URL no `databricks auth login` do passo seguinte.
 3. Autentique via OAuth. O comando abre o navegador para o login:
    ```bash
    databricks auth login --host https://<seu-workspace>.cloud.databricks.com
