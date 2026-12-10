@@ -57,6 +57,7 @@ src/03_silver.py             # Silver: contrato + 3 regras de Data Quality
 src/04_gold.sql              # Gold em SQL, com comentários em tabelas e colunas
 docs/contrato_e_qualidade.md # contrato da Silver e regras de DQ
 docs/evidencias/             # prints reais da execução
+dashboard/                   # visualização (Streamlit) sobre a Gold exportada
 ```
 
 ### Job
@@ -157,6 +158,35 @@ O notebook exibe uma tabela `regra | registros_com_falha | status`. Se qualquer 
 - **Resultado de cada regra:** a saída da tarefa `silver` mostra **0 registros com falha** em DQ1, DQ2 e DQ3, todas com status OK ([06_silver_data_quality.png](docs/evidencias/06_silver_data_quality.png)). Também dá para reverificar o resultado a qualquer momento com a consulta de reverificação da seção [Consultas de conferência](#consultas-de-conferência).
 
 Detalhes: [docs/contrato_e_qualidade.md](docs/contrato_e_qualidade.md).
+
+## Dashboard (camada de visualização)
+
+Camada adicional, fora do pipeline: um painel em **Streamlit + Plotly** que lê os dados das tabelas Gold exportados para CSV. Os notebooks, o job e o bundle não foram alterados.
+
+| Arquivo | Função |
+|---|---|
+| `dashboard/exportar_gold.py` | exporta `gold.indicadores_mensais`, `gold.indicadores_anuais`, as contagens por camada e a reverificação de Data Quality para `dashboard/data/`, registrando a data da extração em `metadados.json` |
+| `dashboard/app.py` | dashboard: indicadores, Selic, inflação, juro real, comparativo anual, tabelas com download CSV, arquitetura, qualidade e fonte |
+| `dashboard/requirements.txt` | dependências do dashboard (Streamlit, Plotly, pandas) |
+| `.streamlit/config.toml` | tema escuro do dashboard |
+
+O Streamlit não se conecta ao Databricks: os dados são um retrato estático da data de exportação exibida no painel, não são atualizados em tempo real.
+
+**1. Exportar os dados das tabelas Gold** (com o Databricks CLI autenticado via OAuth; usa o primeiro SQL Warehouse do workspace ou `--warehouse-id`):
+
+```bash
+pip install databricks-sdk
+python dashboard/exportar_gold.py
+```
+
+**2. Rodar localmente:**
+
+```bash
+pip install -r dashboard/requirements.txt
+streamlit run dashboard/app.py
+```
+
+**3. Publicar no Streamlit Community Cloud:** em [share.streamlit.io](https://share.streamlit.io), *Create app* → repositório `apristhais-png/brazilian-economic-lakehouse`, branch `main`, arquivo `dashboard/app.py`. Nenhum segredo é necessário.
 
 ## Consultas de conferência
 
