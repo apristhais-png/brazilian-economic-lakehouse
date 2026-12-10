@@ -1,5 +1,17 @@
 # Brazilian Economic Lakehouse
 
+[![Abrir dashboard](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://brazilian-economic-lakehouse.streamlit.app/)
+
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![Databricks](https://img.shields.io/badge/Databricks-FF3621?logo=databricks&logoColor=white)
+![PySpark](https://img.shields.io/badge/PySpark-E25A1C?logo=apachespark&logoColor=white)
+![Delta Lake](https://img.shields.io/badge/Delta%20Lake-00ADD4?logo=delta&logoColor=white)
+![SQL](https://img.shields.io/badge/SQL-4479A1?logo=databricks&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Plotly](https://img.shields.io/badge/Plotly-3F4F75?logo=plotly&logoColor=white)
+
+**Dashboard:** https://brazilian-economic-lakehouse.streamlit.app/
+
 Projeto final da formação de Engenharia de Dados Pleno (NTA): um lakehouse em arquitetura Medalhão no Databricks Free Edition com dados públicos de **Selic** e **IPCA** do Banco Central do Brasil.
 
 ## Pergunta de negócio
@@ -161,32 +173,64 @@ Detalhes: [docs/contrato_e_qualidade.md](docs/contrato_e_qualidade.md).
 
 ## Dashboard (camada de visualização)
 
-Camada adicional, fora do pipeline: um painel em **Streamlit + Plotly** que lê os dados das tabelas Gold exportados para CSV. Os notebooks, o job e o bundle não foram alterados.
+Painel publicado no Streamlit Community Cloud: **https://brazilian-economic-lakehouse.streamlit.app/**
+
+Camada adicional, fora do pipeline, feita com **Streamlit + Plotly**. Os notebooks, o job e o bundle não foram alterados.
+
+### Origem dos dados e atualização
+
+O Streamlit não se conecta ao Databricks. Os dados do painel foram **exportados das tabelas do Databricks em 10/12/2026, às 18:18 UTC** (`dashboard/data/metadados.json`) com `dashboard/exportar_gold.py` e versionados em `dashboard/data/`:
+
+| Arquivo | Origem | Linhas |
+|---|---|---:|
+| `gold_indicadores_mensais.csv` | `gold.indicadores_mensais` | 72 |
+| `gold_indicadores_anuais.csv` | `gold.indicadores_anuais` | 6 |
+| `contagens.csv` | contagem de Bronze, Silver e Gold | 4 |
+| `qualidade.csv` | reverificação de DQ1–DQ3 em `silver.indicadores` | 3 |
+
+**Os dados não são atualizados em tempo real.** O painel mostra um retrato estático da exportação, com a data exibida no cabeçalho, no menu lateral e na aba Fonte. Para atualizar, execute o pipeline, rode o exportador de novo e faça o push dos novos CSVs.
+
+### Abas
+
+| Aba | Conteúdo |
+|---|---|
+| Visão geral | Selic de fim de mês, IPCA 12 meses e juro real aproximado no mesmo gráfico, com leitura descritiva |
+| Selic | evolução mensal da Selic (média e fim do mês), mínima, máxima e variação no período |
+| Inflação | IPCA mensal com IPCA 12 meses e IPCA acumulado por ano |
+| Juro real | juro real aproximado mensal e anual, com valores negativos destacados |
+| Comparativo anual | Selic de fim de ano, Selic média e IPCA do ano, lado a lado |
+| Dados | tabelas interativas mensal e anual, com download em CSV |
+| Arquitetura e qualidade | fluxo Medalhão com contagens por camada e resultado das regras DQ1–DQ3 |
+| Fonte | séries SGS do Banco Central do Brasil, endpoint e data da exportação |
+
+Os cards do topo (Selic, IPCA 12 meses, juro real e registros na Silver) e todos os gráficos respondem aos filtros de **anos** e **período** (mês inicial e final) do menu lateral.
+
+### Arquivos
 
 | Arquivo | Função |
 |---|---|
-| `dashboard/exportar_gold.py` | exporta `gold.indicadores_mensais`, `gold.indicadores_anuais`, as contagens por camada e a reverificação de Data Quality para `dashboard/data/`, registrando a data da extração em `metadados.json` |
-| `dashboard/app.py` | dashboard: indicadores, Selic, inflação, juro real, comparativo anual, tabelas com download CSV, arquitetura, qualidade e fonte |
+| `dashboard/app.py` | aplicação Streamlit |
+| `dashboard/exportar_gold.py` | exportação reproduzível das tabelas para `dashboard/data/` |
 | `dashboard/requirements.txt` | dependências do dashboard (Streamlit, Plotly, pandas) |
-| `.streamlit/config.toml` | tema escuro do dashboard |
+| `.streamlit/config.toml` | tema escuro |
 
-O Streamlit não se conecta ao Databricks: os dados são um retrato estático da data de exportação exibida no painel, não são atualizados em tempo real.
+### Reproduzir
 
-**1. Exportar os dados das tabelas Gold** (com o Databricks CLI autenticado via OAuth; usa o primeiro SQL Warehouse do workspace ou `--warehouse-id`):
+Exportar os dados (com o Databricks CLI autenticado via OAuth; usa o primeiro SQL Warehouse do workspace ou `--warehouse-id`):
 
 ```bash
 pip install databricks-sdk
 python dashboard/exportar_gold.py
 ```
 
-**2. Rodar localmente:**
+Rodar localmente:
 
 ```bash
 pip install -r dashboard/requirements.txt
 streamlit run dashboard/app.py
 ```
 
-**3. Publicar no Streamlit Community Cloud:** em [share.streamlit.io](https://share.streamlit.io), *Create app* → repositório `apristhais-png/brazilian-economic-lakehouse`, branch `main`, arquivo `dashboard/app.py`. Nenhum segredo é necessário.
+Publicar: em [share.streamlit.io](https://share.streamlit.io), *Create app* → repositório `apristhais-png/brazilian-economic-lakehouse`, branch `main`, arquivo `dashboard/app.py`. Nenhum segredo é necessário.
 
 ## Consultas de conferência
 
