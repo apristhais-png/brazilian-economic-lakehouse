@@ -1,0 +1,35 @@
+resources:
+  jobs:
+    brazilian_economic_lakehouse:
+      name: brazilian_economic_lakehouse
+      description: Pipeline Selic e IPCA (API SGS/BCB) - landing, bronze, silver e gold
+      # Free Edition: sem cluster definido, as tarefas de notebook rodam em serverless.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: series
+          default: ${var.series}
+        - name: data_inicial
+          default: ${var.data_inicial}
+        - name: data_final
+          default: ${var.data_final}
+      tasks:
+        - task_key: setup
+          notebook_task:
+            notebook_path: ../src/00_setup.py
+        - task_key: extracao
+          depends_on: [{task_key: setup}]
+          notebook_task:
+            notebook_path: ../src/01_extracao.py
+        - task_key: bronze
+          depends_on: [{task_key: extracao}]
+          notebook_task:
+            notebook_path: ../src/02_bronze.py
+        - task_key: silver
+          depends_on: [{task_key: bronze}]
+          notebook_task:
+            notebook_path: ../src/03_silver.py
+        - task_key: gold
+          depends_on: [{task_key: silver}]
+          notebook_task:
+            notebook_path: ../src/04_gold.sql

@@ -1,0 +1,26 @@
+bundle:
+  name: brazilian_economic_lakehouse
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catálogo Unity Catalog do projeto
+    default: economic_lakehouse
+  series:
+    description: Códigos das séries SGS (432 = Selic, 433 = IPCA)
+    default: "432,433"
+  data_inicial:
+    description: Data inicial da extração (dd/MM/yyyy)
+    default: "01/01/2020"
+  data_final:
+    description: Data final da extração (dd/MM/yyyy)
+    default: "31/12/2025"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-0fff69b4-13ac.cloud.databricks.com

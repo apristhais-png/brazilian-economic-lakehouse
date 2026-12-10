@@ -1,0 +1,6 @@
+.databricks/
+.databrickscfg
+.env
+*.token
+__pycache__/
+.venv/
